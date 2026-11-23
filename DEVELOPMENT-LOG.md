@@ -77,30 +77,57 @@ _To be completed after the session._
 
 ---
 
+
 ## Week 7: November 22–28
 
-### Session 3: Application Management
+### Session 3: Application Board Improvements
 
-**Date:**  
-**Start Time:**  
-**End Time:**  
-**Total Time:**  
+**Date:** November 23, 2026
 
 **Work Completed:**
 
-_To be completed after the session._
+- Updated `script.js` to add drag-and-drop support to the Application Board.
+- Made application cards movable between different status columns.
+- Added a status dropdown so users can change application statuses on mobile devices.
+- Connected status changes to the dashboard statistics.
+- Kept application data saved in localStorage after moving cards.
+- Tested the new features on the deployed website.
+
+**Testing Results:**
+
+- Passed: Dragged an application from Saved to Applied.
+- Passed: Refreshed the page and confirmed the status stayed saved.
+- Passed: Changed an application's status using the mobile dropdown.
 
 **Challenges:**
 
-_To be completed after the session._
+The main thing I had to work through was making sure that moving an application actually updated its saved status instead of only changing where the card appeared. I also wanted the board to work on phones, where dragging cards isn't always convenient.
 
 **What I Learned:**
 
-_To be completed after the session._
+I got more practice connecting different parts of the application. Changing a status affects the board, the dashboard numbers, and the information saved in the browser. Testing each part helped me make sure they were working together.
 
 **Next Steps:**
 
-_To be completed after the session._
+- Continue testing the Application Board.
+- Improve the interface where needed.
+- Look into better ways to store application data.
+- Update my portfolio with Week 7 progress.
+
+---
+
+### Session 4: Continued Development
+
+**Status:** Planned
+
+**Next Steps:**
+
+- Review the current application management features.
+- Check for layout and usability issues on smaller screens.
+- Continue improving the Career Dashboard before Week 8.
+
+---
+
 
 ---
 
