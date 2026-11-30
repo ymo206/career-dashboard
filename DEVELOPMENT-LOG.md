@@ -52,31 +52,6 @@ Breaking the application into smaller features should make it easier to manage d
 
 ---
 
-### Session 2: Initial Dashboard
-
-**Date:**  
-**Start Time:**  
-**End Time:**  
-**Total Time:**  
-
-**Work Completed:**
-
-_To be completed after the session._
-
-**Challenges:**
-
-_To be completed after the session._
-
-**What I Learned:**
-
-_To be completed after the session._
-
-**Next Steps:**
-
-_To be completed after the session._
-
----
-
 
 ## Week 7: November 22–28
 
