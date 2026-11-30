@@ -3,12 +3,15 @@
 
 /*
   Career Dashboard
-  TCSS 490 Artifact 5: Moonshot
-  Week 7 Update
-
-  Application tracking, drag and drop board,
-  interviews, resumes, analytics, and local storage.
+  TCSS 490 - Artifact 5: The Moonshot
+  Week 8: Full Backup and Restore
 */
+
+// ==========================================
+// CONFIGURATION AND DATA
+// ==========================================
+
+const $ = id => document.getElementById(id);
 
 const STORAGE_KEYS = {
   applications: "careerDashboard_applications_v2",
@@ -33,14 +36,12 @@ const PAGE_TITLES = {
   resumes: "Resumes"
 };
 
-const $ = id => document.getElementById(id);
-
 function loadData(key) {
   try {
     const data = JSON.parse(localStorage.getItem(key));
     return Array.isArray(data) ? data : [];
   } catch (error) {
-    console.error("Unable to load data:", error);
+    console.error("Could not load saved data:", error);
     return [];
   }
 }
@@ -53,56 +54,122 @@ let draggedApplicationId = null;
 let lastFocusedElement = null;
 let toastTimer = null;
 
+// ==========================================
+// GENERAL HELPERS
+// ==========================================
+
+function showToast(message, error = false) {
+  const toast = $("toast");
+
+  if (!toast) {
+    console.log(message);
+    return;
+  }
+
+  clearTimeout(toastTimer);
+
+  toast.textContent = message;
+  toast.hidden = false;
+
+  toast.style.background = error
+    ? "#582d39"
+    : "#173e37";
+
+  toast.style.borderColor = error
+    ? "#a14c61"
+    : "#337763";
+
+  toastTimer = setTimeout(() => {
+    toast.hidden = true;
+  }, 4000);
+}
+
 function saveData() {
   try {
-    localStorage.setItem(
-      STORAGE_KEYS.applications,
-      JSON.stringify(applications)
+    const originals = Object.fromEntries(
+      Object.entries(STORAGE_KEYS).map(([name, key]) => [
+        name,
+        localStorage.getItem(key)
+      ])
     );
 
-    localStorage.setItem(
-      STORAGE_KEYS.interviews,
-      JSON.stringify(interviews)
-    );
+    try {
+      localStorage.setItem(
+        STORAGE_KEYS.applications,
+        JSON.stringify(applications)
+      );
 
-    localStorage.setItem(
-      STORAGE_KEYS.resumes,
-      JSON.stringify(resumes)
-    );
+      localStorage.setItem(
+        STORAGE_KEYS.interviews,
+        JSON.stringify(interviews)
+      );
 
-    return true;
+      localStorage.setItem(
+        STORAGE_KEYS.resumes,
+        JSON.stringify(resumes)
+      );
+
+      return true;
+    } catch (error) {
+      for (const [name, key] of Object.entries(STORAGE_KEYS)) {
+        try {
+          if (originals[name] === null) {
+            localStorage.removeItem(key);
+          } else {
+            localStorage.setItem(key, originals[name]);
+          }
+        } catch (restoreError) {
+          console.error(restoreError);
+        }
+      }
+
+      throw error;
+    }
   } catch (error) {
-    console.error("Unable to save:", error);
-    showToast("Unable to save changes.", true);
+    console.error(error);
+    showToast("Could not save changes.", true);
     return false;
   }
 }
 
-function createId() {
+function makeId() {
   if (window.crypto && crypto.randomUUID) {
     return crypto.randomUUID();
   }
 
-  return Date.now().toString(36) +
-    Math.random().toString(36).slice(2);
+  return (
+    Date.now().toString(36) +
+    Math.random().toString(36).slice(2)
+  );
 }
 
-function element(tag, className = "", text = null) {
-  const node = document.createElement(tag);
-  node.className = className;
+function node(tag, className = "", text = null) {
+  const element = document.createElement(tag);
+
+  element.className = className;
 
   if (text !== null) {
-    node.textContent = String(text);
+    element.textContent = String(text);
   }
 
-  return node;
+  return element;
 }
 
-function button(text, className, callback) {
-  const node = element("button", className, text);
-  node.type = "button";
-  node.addEventListener("click", callback);
-  return node;
+function btn(text, className, callback) {
+  const button = node("button", className, text);
+
+  button.type = "button";
+  button.addEventListener("click", callback);
+
+  return button;
+}
+
+function on(id, event, callback) {
+  const element = $(id);
+
+  if (element) {
+    element.addEventListener(event, callback);
+  }
 }
 
 function formatDate(value) {
@@ -125,36 +192,24 @@ function todayString() {
   const date = new Date();
 
   const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
+
+  const month = String(
+    date.getMonth() + 1
+  ).padStart(2, "0");
+
+  const day = String(
+    date.getDate()
+  ).padStart(2, "0");
 
   return `${year}-${month}-${day}`;
 }
 
-function showToast(message, error = false) {
-  const toast = $("toast");
-
-  if (!toast) return;
-
-  clearTimeout(toastTimer);
-
-  toast.textContent = message;
-  toast.hidden = false;
-
-  toast.style.background = error ? "#582d39" : "#173e37";
-  toast.style.borderColor = error ? "#a14c61" : "#337763";
-
-  toastTimer = setTimeout(() => {
-    toast.hidden = true;
-  }, 3500);
-}
-
 function emptyState(title, description) {
-  const container = element("div", "empty-state");
+  const container = node("div", "empty-state");
 
   container.append(
-    element("h4", "", title),
-    element("p", "", description)
+    node("h4", "", title),
+    node("p", "", description)
   );
 
   return container;
@@ -165,13 +220,21 @@ function emptyState(title, description) {
 // ==========================================
 
 function closeSidebar() {
-  $("sidebar").classList.remove("open");
-  $("sidebar-backdrop").hidden = true;
+  const sidebar = $("sidebar");
+  const backdrop = $("sidebar-backdrop");
+  const menuButton = $("mobile-menu-btn");
 
-  $("mobile-menu-btn").setAttribute(
-    "aria-expanded",
-    "false"
-  );
+  if (sidebar) {
+    sidebar.classList.remove("open");
+  }
+
+  if (backdrop) {
+    backdrop.hidden = true;
+  }
+
+  if (menuButton) {
+    menuButton.setAttribute("aria-expanded", "false");
+  }
 }
 
 function navigateTo(pageName) {
@@ -196,12 +259,19 @@ function navigateTo(pageName) {
     }
   });
 
-  $("current-page-title").textContent = PAGE_TITLES[pageName];
+  const title = $("current-page-title");
+
+  if (title) {
+    title.textContent = PAGE_TITLES[pageName];
+  }
 
   closeSidebar();
   renderAll();
 
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({
+    top: 0,
+    behavior: "smooth"
+  });
 }
 
 document.querySelectorAll(".nav-item").forEach(item => {
@@ -216,22 +286,22 @@ document.querySelectorAll("[data-navigate]").forEach(item => {
   });
 });
 
-$("mobile-menu-btn").addEventListener("click", () => {
+on("mobile-menu-btn", "click", () => {
   const sidebar = $("sidebar");
+  const backdrop = $("sidebar-backdrop");
+  const menuButton = $("mobile-menu-btn");
+
   const open = sidebar.classList.toggle("open");
 
-  $("sidebar-backdrop").hidden = !open;
+  backdrop.hidden = !open;
 
-  $("mobile-menu-btn").setAttribute(
+  menuButton.setAttribute(
     "aria-expanded",
     String(open)
   );
 });
 
-$("sidebar-backdrop").addEventListener(
-  "click",
-  closeSidebar
-);
+on("sidebar-backdrop", "click", closeSidebar);
 
 window.addEventListener("resize", () => {
   if (window.innerWidth > 900) {
@@ -257,7 +327,9 @@ function openModal(id) {
     "input:not([type='hidden']), select, textarea"
   );
 
-  if (input) input.focus();
+  if (input) {
+    input.focus();
+  }
 }
 
 function closeModal(id) {
@@ -271,8 +343,10 @@ function closeModal(id) {
     document.body.style.overflow = "";
   }
 
-  if (lastFocusedElement &&
-      typeof lastFocusedElement.focus === "function") {
+  if (
+    lastFocusedElement &&
+    typeof lastFocusedElement.focus === "function"
+  ) {
     lastFocusedElement.focus();
   }
 }
@@ -280,17 +354,15 @@ function closeModal(id) {
 ["application", "interview", "resume"].forEach(name => {
   const modalId = `${name}-modal`;
 
-  $(`close-${name}-modal`).addEventListener(
-    "click",
-    () => closeModal(modalId)
-  );
+  on(`close-${name}-modal`, "click", () => {
+    closeModal(modalId);
+  });
 
-  $(`cancel-${name}`).addEventListener(
-    "click",
-    () => closeModal(modalId)
-  );
+  on(`cancel-${name}`, "click", () => {
+    closeModal(modalId);
+  });
 
-  $(modalId).addEventListener("click", event => {
+  on(modalId, "click", event => {
     if (event.target === $(modalId)) {
       closeModal(modalId);
     }
@@ -317,25 +389,28 @@ document.addEventListener("keydown", event => {
 
 function openApplicationForm(application = null) {
   $("application-form").reset();
-  $("application-id").value = "";
 
-  $("application-modal-title").textContent =
-    application ? "Edit Application" : "Add Application";
+  $("application-id").value = application
+    ? application.id
+    : "";
 
-  if (application) {
-    $("application-id").value = application.id;
-    $("company").value = application.company;
-    $("position").value = application.position;
-    $("location").value = application.location || "";
-    $("status").value = application.status;
-    $("application-date").value =
-      application.applicationDate || "";
-    $("deadline").value = application.deadline || "";
-    $("job-url").value = application.jobUrl || "";
-    $("application-notes").value = application.notes || "";
-  } else {
-    $("status").value = "Saved";
-  }
+  $("application-modal-title").textContent = application
+    ? "Edit Application"
+    : "Add Application";
+
+  $("company").value = application?.company || "";
+  $("position").value = application?.position || "";
+  $("location").value = application?.location || "";
+  $("status").value = application?.status || "Saved";
+
+  $("application-date").value =
+    application?.applicationDate || "";
+
+  $("deadline").value = application?.deadline || "";
+  $("job-url").value = application?.jobUrl || "";
+
+  $("application-notes").value =
+    application?.notes || "";
 
   openModal("application-modal");
 }
@@ -346,20 +421,22 @@ function openApplicationForm(application = null) {
   "applications-add-btn",
   "board-add-btn"
 ].forEach(id => {
-  $(id).addEventListener("click", () => {
-    openApplicationForm();
-  });
+  on(id, "click", () => openApplicationForm());
 });
 
-$("application-form").addEventListener("submit", event => {
+on("application-form", "submit", event => {
   event.preventDefault();
 
   const id = $("application-id").value;
+
   const company = $("company").value.trim();
   const position = $("position").value.trim();
 
   if (!company || !position) {
-    showToast("Company and position are required.", true);
+    showToast(
+      "Company and position are required.",
+      true
+    );
     return;
   }
 
@@ -370,10 +447,10 @@ $("application-form").addEventListener("submit", event => {
       const url = new URL(jobUrl);
 
       if (!["http:", "https:"].includes(url.protocol)) {
-        throw new Error("Invalid link");
+        throw new Error("Invalid URL");
       }
     } catch {
-      showToast("Enter a valid job posting URL.", true);
+      showToast("Enter a valid job URL.", true);
       return;
     }
   }
@@ -392,13 +469,17 @@ $("application-form").addEventListener("submit", event => {
     updatedAt: now
   };
 
-  if (id) {
-    const index = applications.findIndex(app => app.id === id);
+  if (!STATUSES.includes(data.status)) {
+    showToast("Invalid application status.", true);
+    return;
+  }
 
-    if (index < 0) {
-      showToast("Application not found.", true);
-      return;
-    }
+  if (id) {
+    const index = applications.findIndex(
+      application => application.id === id
+    );
+
+    if (index < 0) return;
 
     applications[index] = {
       ...applications[index],
@@ -406,101 +487,131 @@ $("application-form").addEventListener("submit", event => {
     };
   } else {
     applications.unshift({
-      id: createId(),
+      id: makeId(),
       ...data,
       createdAt: now
     });
   }
 
-  saveData();
-  closeModal("application-modal");
-  renderAll();
+  if (saveData()) {
+    closeModal("application-modal");
+    renderAll();
 
-  showToast(id ? "Application updated." : "Application added.");
+    showToast(
+      id ? "Application updated." : "Application added."
+    );
+  }
 });
 
 function editApplication(id) {
-  const app = applications.find(item => item.id === id);
+  const application = applications.find(
+    item => item.id === id
+  );
 
-  if (app) openApplicationForm(app);
+  if (application) {
+    openApplicationForm(application);
+  }
 }
 
 function deleteApplication(id) {
-  const app = applications.find(item => item.id === id);
+  const application = applications.find(
+    item => item.id === id
+  );
 
-  if (!app) return;
+  if (!application) return;
 
-  if (!confirm(`Delete the application for ${app.company}?`)) {
+  if (
+    !confirm(
+      `Delete the application for ${application.company}?`
+    )
+  ) {
     return;
   }
 
-  applications = applications.filter(item => item.id !== id);
+  applications = applications.filter(
+    item => item.id !== id
+  );
 
-  saveData();
-  renderAll();
-  showToast("Application deleted.");
+  if (saveData()) {
+    renderAll();
+    showToast("Application deleted.");
+  }
 }
 
 function updateApplicationStatus(id, newStatus) {
   if (!STATUSES.includes(newStatus)) return;
 
-  const application = applications.find(app => app.id === id);
+  const application = applications.find(
+    item => item.id === id
+  );
 
   if (!application) return;
-
   if (application.status === newStatus) return;
 
   const oldStatus = application.status;
+  const oldUpdated = application.updatedAt;
 
   application.status = newStatus;
   application.updatedAt = new Date().toISOString();
 
   if (!saveData()) {
     application.status = oldStatus;
-    renderAll();
-    return;
+    application.updatedAt = oldUpdated;
   }
 
   renderAll();
-  showToast(`Moved to ${newStatus}.`);
+
+  if (application.status === newStatus) {
+    showToast(`Moved to ${newStatus}.`);
+  }
 }
 
 // ==========================================
-// APPLICATION STATISTICS
+// DASHBOARD STATISTICS
 // ==========================================
 
 function countStatus(status) {
   return applications.filter(
-    app => app.status === status
+    application => application.status === status
   ).length;
 }
 
 function renderStatistics() {
   const total = applications.length;
-  const applied = countStatus("Applied");
-  const interviewing = countStatus("Interviewing");
-  const offers = countStatus("Offer");
 
-  $("stat-total").textContent = total;
-  $("stat-applied").textContent = applied;
-  $("stat-interviewing").textContent = interviewing;
-  $("stat-offers").textContent = offers;
+  const values = [
+    ["stat-total", total],
+    ["stat-applied", countStatus("Applied")],
+    ["stat-interviewing", countStatus("Interviewing")],
+    ["stat-offers", countStatus("Offer")],
+    ["analytics-total", total],
 
-  $("analytics-total").textContent = total;
+    [
+      "analytics-interview-rate",
+      total
+        ? Math.round(
+            countStatus("Interviewing") / total * 100
+          ) + "%"
+        : "0%"
+    ],
 
-  const interviewRate = total
-    ? Math.round((interviewing / total) * 100)
-    : 0;
+    [
+      "analytics-offer-rate",
+      total
+        ? Math.round(
+            countStatus("Offer") / total * 100
+          ) + "%"
+        : "0%"
+    ]
+  ];
 
-  const offerRate = total
-    ? Math.round((offers / total) * 100)
-    : 0;
+  values.forEach(([id, value]) => {
+    const target = $(id);
 
-  $("analytics-interview-rate").textContent =
-    `${interviewRate}%`;
-
-  $("analytics-offer-rate").textContent =
-    `${offerRate}%`;
+    if (target) {
+      target.textContent = value;
+    }
+  });
 }
 
 function statusBadge(status) {
@@ -508,18 +619,19 @@ function statusBadge(status) {
     ? status
     : "Saved";
 
-  return element(
+  return node(
     "span",
     `status-badge status-${safeStatus.toLowerCase()}`,
     safeStatus
   );
 }
 
-function appendEmptyRow(tbody, columns, message) {
-  const row = element("tr");
-  const cell = element("td", "empty-table", message);
+function addEmptyRow(tbody, columns, message) {
+  const row = node("tr");
+  const cell = node("td", "empty-table", message);
 
   cell.colSpan = columns;
+
   row.appendChild(cell);
   tbody.appendChild(row);
 }
@@ -530,16 +642,19 @@ function appendEmptyRow(tbody, columns, message) {
 
 function renderRecentApplications() {
   const tbody = $("recent-applications-body");
+
   tbody.replaceChildren();
 
   const recent = [...applications]
     .sort((a, b) =>
-      (b.createdAt || "").localeCompare(a.createdAt || "")
+      (b.createdAt || "").localeCompare(
+        a.createdAt || ""
+      )
     )
     .slice(0, 5);
 
   if (!recent.length) {
-    appendEmptyRow(
+    addEmptyRow(
       tbody,
       4,
       "No applications yet. Add your first application."
@@ -547,17 +662,23 @@ function renderRecentApplications() {
     return;
   }
 
-  recent.forEach(app => {
-    const row = element("tr");
-    const status = element("td");
+  recent.forEach(application => {
+    const row = node("tr");
+    const statusCell = node("td");
 
-    status.appendChild(statusBadge(app.status));
+    statusCell.appendChild(
+      statusBadge(application.status)
+    );
 
     row.append(
-      element("td", "", app.company),
-      element("td", "", app.position),
-      status,
-      element("td", "", formatDate(app.applicationDate))
+      node("td", "", application.company),
+      node("td", "", application.position),
+      statusCell,
+      node(
+        "td",
+        "",
+        formatDate(application.applicationDate)
+      )
     );
 
     tbody.appendChild(row);
@@ -575,13 +696,22 @@ function getFilteredApplications() {
   const status = $("status-filter").value;
   const sort = $("sort-applications").value;
 
-  const results = applications.filter(app => {
+  const results = applications.filter(application => {
+    const company = String(
+      application.company || ""
+    ).toLowerCase();
+
+    const position = String(
+      application.position || ""
+    ).toLowerCase();
+
     const matchesSearch =
-      app.company.toLowerCase().includes(search) ||
-      app.position.toLowerCase().includes(search);
+      company.includes(search) ||
+      position.includes(search);
 
     const matchesStatus =
-      status === "All" || app.status === status;
+      status === "All" ||
+      status === application.status;
 
     return matchesSearch && matchesStatus;
   });
@@ -591,12 +721,15 @@ function getFilteredApplications() {
       return a.company.localeCompare(b.company);
     }
 
-    const first = a.createdAt || "";
-    const second = b.createdAt || "";
+    if (sort === "oldest") {
+      return (a.createdAt || "").localeCompare(
+        b.createdAt || ""
+      );
+    }
 
-    return sort === "oldest"
-      ? first.localeCompare(second)
-      : second.localeCompare(first);
+    return (b.createdAt || "").localeCompare(
+      a.createdAt || ""
+    );
   });
 
   return results;
@@ -604,6 +737,7 @@ function getFilteredApplications() {
 
 function renderApplicationsTable() {
   const tbody = $("applications-table-body");
+
   tbody.replaceChildren();
 
   const filtered = getFilteredApplications();
@@ -612,7 +746,7 @@ function renderApplicationsTable() {
     `Showing ${filtered.length} of ${applications.length} applications`;
 
   if (!filtered.length) {
-    appendEmptyRow(
+    addEmptyRow(
       tbody,
       6,
       "No applications match your search."
@@ -620,30 +754,47 @@ function renderApplicationsTable() {
     return;
   }
 
-  filtered.forEach(app => {
-    const row = element("tr");
-    const status = element("td");
-    const actions = element("td");
-    const actionGroup = element("div", "table-actions");
+  filtered.forEach(application => {
+    const row = node("tr");
+    const statusCell = node("td");
+    const actionsCell = node("td");
+    const actions = node("div", "table-actions");
 
-    status.appendChild(statusBadge(app.status));
+    statusCell.appendChild(
+      statusBadge(application.status)
+    );
 
-    actionGroup.append(
-      button("Edit", "", () => editApplication(app.id)),
-      button("Delete", "delete", () =>
-        deleteApplication(app.id)
+    actions.append(
+      btn(
+        "Edit",
+        "",
+        () => editApplication(application.id)
+      ),
+
+      btn(
+        "Delete",
+        "delete",
+        () => deleteApplication(application.id)
       )
     );
 
-    actions.appendChild(actionGroup);
+    actionsCell.appendChild(actions);
 
     row.append(
-      element("td", "", app.company),
-      element("td", "", app.position),
-      element("td", "", app.location || "Not specified"),
-      status,
-      element("td", "", formatDate(app.applicationDate)),
-      actions
+      node("td", "", application.company),
+      node("td", "", application.position),
+      node(
+        "td",
+        "",
+        application.location || "Not specified"
+      ),
+      statusCell,
+      node(
+        "td",
+        "",
+        formatDate(application.applicationDate)
+      ),
+      actionsCell
     );
 
     tbody.appendChild(row);
@@ -655,8 +806,11 @@ function renderApplicationsTable() {
   "status-filter",
   "sort-applications"
 ].forEach(id => {
-  $(id).addEventListener(
-    id === "application-search" ? "input" : "change",
+  on(
+    id,
+    id === "application-search"
+      ? "input"
+      : "change",
     renderApplicationsTable
   );
 });
@@ -666,75 +820,88 @@ function renderApplicationsTable() {
 // ==========================================
 
 function clearDragStyles() {
-  document.querySelectorAll(".kanban-column").forEach(column => {
+  document.querySelectorAll(
+    ".kanban-column"
+  ).forEach(column => {
     column.classList.remove("drag-over");
     column.style.borderColor = "";
     column.style.backgroundColor = "";
   });
 
-  document.querySelectorAll(".kanban-card").forEach(card => {
+  document.querySelectorAll(
+    ".kanban-card"
+  ).forEach(card => {
     card.classList.remove("dragging");
     card.style.opacity = "";
   });
 }
 
-function createBoardCard(app) {
-  const card = element("article", "kanban-card");
+function createBoardCard(application) {
+  const card = node("article", "kanban-card");
 
-  card.dataset.applicationId = app.id;
+  card.dataset.applicationId = application.id;
   card.draggable = true;
 
   card.setAttribute(
     "aria-label",
-    `${app.company}, ${app.position}, ${app.status}`
+    `${application.company}, ${application.position}, ${application.status}`
   );
 
-  const company = element("h4", "", app.company);
-  const position = element("p", "", app.position);
-  const date = element(
-    "span",
-    "card-date",
-    formatDate(app.applicationDate)
-  );
-
-  const select = element("select");
+  const select = node("select");
 
   select.setAttribute(
     "aria-label",
-    `Change status for ${app.company}`
+    `Change status for ${application.company}`
   );
 
   STATUSES.forEach(status => {
-    const option = element("option", "", status);
+    const option = node("option", "", status);
+
     option.value = status;
-    option.selected = status === app.status;
+    option.selected =
+      status === application.status;
 
     select.appendChild(option);
   });
 
   select.addEventListener("change", event => {
-    updateApplicationStatus(app.id, event.target.value);
+    updateApplicationStatus(
+      application.id,
+      event.target.value
+    );
   });
 
-  const edit = button(
-    "Edit Details",
-    "text-button",
-    () => editApplication(app.id)
+  card.append(
+    node("h4", "", application.company),
+    node("p", "", application.position),
+    node(
+      "span",
+      "card-date",
+      formatDate(application.applicationDate)
+    ),
+    select,
+
+    btn(
+      "Edit Details",
+      "text-button",
+      () => editApplication(application.id)
+    )
   );
 
-  card.append(company, position, date, select, edit);
-
-  // Start dragging an application.
   card.addEventListener("dragstart", event => {
     if (event.target !== card) {
       event.preventDefault();
       return;
     }
 
-    draggedApplicationId = app.id;
+    draggedApplicationId = application.id;
 
     event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData("text/plain", app.id);
+
+    event.dataTransfer.setData(
+      "text/plain",
+      application.id
+    );
 
     requestAnimationFrame(() => {
       card.classList.add("dragging");
@@ -751,7 +918,9 @@ function createBoardCard(app) {
 }
 
 function setupBoardDropZones() {
-  document.querySelectorAll(".kanban-column").forEach(column => {
+  document.querySelectorAll(
+    ".kanban-column"
+  ).forEach(column => {
     const targetStatus = column.dataset.status;
 
     column.addEventListener("dragover", event => {
@@ -768,7 +937,11 @@ function setupBoardDropZones() {
     });
 
     column.addEventListener("dragleave", event => {
-      if (column.contains(event.relatedTarget)) return;
+      if (
+        column.contains(event.relatedTarget)
+      ) {
+        return;
+      }
 
       column.classList.remove("drag-over");
       column.style.borderColor = "";
@@ -780,16 +953,22 @@ function setupBoardDropZones() {
 
       const applicationId =
         draggedApplicationId ||
-        event.dataTransfer.getData("text/plain");
+        event.dataTransfer.getData(
+          "text/plain"
+        );
 
       draggedApplicationId = null;
       clearDragStyles();
 
-      if (!applicationId || !STATUSES.includes(targetStatus)) {
-        return;
+      if (
+        applicationId &&
+        STATUSES.includes(targetStatus)
+      ) {
+        updateApplicationStatus(
+          applicationId,
+          targetStatus
+        );
       }
-
-      updateApplicationStatus(applicationId, targetStatus);
     });
   });
 }
@@ -801,23 +980,32 @@ function renderBoard() {
     const list = $(`board-${key}`);
     const count = $(`board-count-${key}`);
 
+    if (!list || !count) return;
+
     list.replaceChildren();
 
     const matching = applications.filter(
-      app => app.status === status
+      application =>
+        application.status === status
     );
 
     count.textContent = matching.length;
 
     if (!matching.length) {
       list.appendChild(
-        element("p", "kanban-empty", "Drop applications here")
+        node(
+          "p",
+          "kanban-empty",
+          "Drop applications here"
+        )
       );
       return;
     }
 
-    matching.forEach(app => {
-      list.appendChild(createBoardCard(app));
+    matching.forEach(application => {
+      list.appendChild(
+        createBoardCard(application)
+      );
     });
   });
 }
@@ -828,44 +1016,62 @@ function renderBoard() {
 
 function openInterviewForm(interview = null) {
   $("interview-form").reset();
-  $("interview-id").value = "";
+
+  $("interview-id").value =
+    interview?.id || "";
 
   $("interview-modal-title").textContent =
-    interview ? "Edit Interview" : "Schedule Interview";
+    interview
+      ? "Edit Interview"
+      : "Schedule Interview";
+
+  const fields = [
+    ["interview-company", "company"],
+    ["interview-position", "position"],
+    ["interview-date", "date"],
+    ["interview-time", "time"],
+    ["interview-type", "type"],
+    ["interview-status", "status"],
+    ["interview-notes", "notes"]
+  ];
 
   if (interview) {
-    $("interview-id").value = interview.id;
-    $("interview-company").value = interview.company;
-    $("interview-position").value = interview.position || "";
-    $("interview-date").value = interview.date;
-    $("interview-time").value = interview.time || "";
-    $("interview-type").value = interview.type;
-    $("interview-status").value = interview.status;
-    $("interview-notes").value = interview.notes || "";
+    fields.forEach(([id, key]) => {
+      if (interview[key] != null) {
+        $(id).value = interview[key];
+      }
+    });
   }
 
   openModal("interview-modal");
 }
 
-$("add-interview-btn").addEventListener("click", () => {
+on("add-interview-btn", "click", () => {
   openInterviewForm();
 });
 
-$("interview-form").addEventListener("submit", event => {
+on("interview-form", "submit", event => {
   event.preventDefault();
 
   const id = $("interview-id").value;
-  const company = $("interview-company").value.trim();
+
+  const company = $("interview-company")
+    .value.trim();
+
   const date = $("interview-date").value;
 
   if (!company || !date) {
-    showToast("Company and date are required.", true);
+    showToast(
+      "Company and date are required.",
+      true
+    );
     return;
   }
 
   const data = {
     company,
-    position: $("interview-position").value.trim(),
+    position: $("interview-position")
+      .value.trim(),
     date,
     time: $("interview-time").value,
     type: $("interview-type").value,
@@ -874,7 +1080,9 @@ $("interview-form").addEventListener("submit", event => {
   };
 
   if (id) {
-    const index = interviews.findIndex(item => item.id === id);
+    const index = interviews.findIndex(
+      item => item.id === id
+    );
 
     if (index < 0) return;
 
@@ -884,65 +1092,103 @@ $("interview-form").addEventListener("submit", event => {
     };
   } else {
     interviews.push({
-      id: createId(),
+      id: makeId(),
       ...data,
       createdAt: new Date().toISOString()
     });
   }
 
-  saveData();
-  closeModal("interview-modal");
-  renderAll();
+  if (saveData()) {
+    closeModal("interview-modal");
+    renderAll();
 
-  showToast(id ? "Interview updated." : "Interview scheduled.");
+    showToast(
+      id
+        ? "Interview updated."
+        : "Interview scheduled."
+    );
+  }
 });
 
 function deleteInterview(id) {
-  if (!confirm("Delete this interview?")) return;
+  if (!confirm("Delete this interview?")) {
+    return;
+  }
 
-  interviews = interviews.filter(item => item.id !== id);
+  interviews = interviews.filter(
+    interview => interview.id !== id
+  );
 
-  saveData();
-  renderAll();
-  showToast("Interview deleted.");
+  if (saveData()) {
+    renderAll();
+    showToast("Interview deleted.");
+  }
 }
 
-function createInterviewCard(interview, actionsEnabled = true) {
-  const card = element("article", "interview-card");
-  const details = element("div");
+function createInterviewCard(
+  interview,
+  editable = true
+) {
+  const card = node(
+    "article",
+    "interview-card"
+  );
+
+  const details = node("div");
 
   details.append(
-    element("h4", "", interview.company),
-    element("p", "", interview.position || "Interview"),
-    element(
+    node("h4", "", interview.company),
+
+    node(
+      "p",
+      "",
+      interview.position || "Interview"
+    ),
+
+    node(
       "p",
       "",
       `${formatDate(interview.date)} ${
-        interview.time ? "at " + interview.time : ""
+        interview.time
+          ? "at " + interview.time
+          : ""
       }`
     ),
-    element(
+
+    node(
       "p",
       "",
-      `${interview.type} · ${interview.status}`
+      `${interview.type || "Interview"} · ${
+        interview.status || "Scheduled"
+      }`
     )
   );
 
   if (interview.notes) {
     details.appendChild(
-      element("p", "", interview.notes)
+      node("p", "", interview.notes)
     );
   }
 
   card.appendChild(details);
 
-  if (actionsEnabled) {
-    const actions = element("div", "card-actions");
+  if (editable) {
+    const actions = node(
+      "div",
+      "card-actions"
+    );
 
     actions.append(
-      button("Edit", "", () => openInterviewForm(interview)),
-      button("Delete", "delete", () =>
-        deleteInterview(interview.id)
+      btn(
+        "Edit",
+        "",
+        () => openInterviewForm(interview)
+      ),
+
+      btn(
+        "Delete",
+        "delete",
+        () => deleteInterview(interview.id)
       )
     );
 
@@ -959,12 +1205,17 @@ function renderInterviews() {
   list.replaceChildren();
   overview.replaceChildren();
 
-  const sorted = [...interviews].sort((a, b) => {
-    const first = `${a.date}T${a.time || "00:00"}`;
-    const second = `${b.date}T${b.time || "00:00"}`;
+  const sorted = [...interviews].sort(
+    (a, b) => {
+      const first =
+        `${a.date}T${a.time || "00:00"}`;
 
-    return first.localeCompare(second);
-  });
+      const second =
+        `${b.date}T${b.time || "00:00"}`;
+
+      return first.localeCompare(second);
+    }
+  );
 
   if (!sorted.length) {
     list.appendChild(
@@ -975,13 +1226,16 @@ function renderInterviews() {
     );
   } else {
     sorted.forEach(interview => {
-      list.appendChild(createInterviewCard(interview));
+      list.appendChild(
+        createInterviewCard(interview)
+      );
     });
   }
 
-  const upcoming = sorted.filter(interview =>
-    interview.status === "Scheduled" &&
-    interview.date >= todayString()
+  const upcoming = sorted.filter(
+    interview =>
+      interview.status === "Scheduled" &&
+      interview.date >= todayString()
   );
 
   if (!upcoming.length) {
@@ -994,56 +1248,74 @@ function renderInterviews() {
   } else {
     upcoming.slice(0, 3).forEach(interview => {
       overview.appendChild(
-        createInterviewCard(interview, false)
+        createInterviewCard(
+          interview,
+          false
+        )
       );
     });
   }
 }
 
 // ==========================================
-// RESUME ORGANIZATION
+// RESUME MANAGEMENT
 // ==========================================
 
 function openResumeForm(resume = null) {
   $("resume-form").reset();
-  $("resume-id").value = "";
+
+  $("resume-id").value =
+    resume?.id || "";
 
   $("resume-modal-title").textContent =
-    resume ? "Edit Resume" : "Add Resume";
+    resume
+      ? "Edit Resume"
+      : "Add Resume";
 
-  if (resume) {
-    $("resume-id").value = resume.id;
-    $("resume-name").value = resume.name;
-    $("resume-purpose").value = resume.purpose || "";
-    $("resume-notes").value = resume.notes || "";
-  }
+  $("resume-name").value =
+    resume?.name || "";
+
+  $("resume-purpose").value =
+    resume?.purpose || "";
+
+  $("resume-notes").value =
+    resume?.notes || "";
 
   openModal("resume-modal");
 }
 
-$("add-resume-btn").addEventListener("click", () => {
+on("add-resume-btn", "click", () => {
   openResumeForm();
 });
 
-$("resume-form").addEventListener("submit", event => {
+on("resume-form", "submit", event => {
   event.preventDefault();
 
   const id = $("resume-id").value;
-  const name = $("resume-name").value.trim();
+
+  const name = $("resume-name")
+    .value.trim();
 
   if (!name) {
-    showToast("Resume name is required.", true);
+    showToast(
+      "Resume name is required.",
+      true
+    );
     return;
   }
 
   const data = {
     name,
-    purpose: $("resume-purpose").value.trim(),
-    notes: $("resume-notes").value.trim()
+    purpose: $("resume-purpose")
+      .value.trim(),
+    notes: $("resume-notes")
+      .value.trim()
   };
 
   if (id) {
-    const index = resumes.findIndex(item => item.id === id);
+    const index = resumes.findIndex(
+      resume => resume.id === id
+    );
 
     if (index < 0) return;
 
@@ -1053,31 +1325,42 @@ $("resume-form").addEventListener("submit", event => {
     };
   } else {
     resumes.push({
-      id: createId(),
+      id: makeId(),
       ...data,
       createdAt: new Date().toISOString()
     });
   }
 
-  saveData();
-  closeModal("resume-modal");
-  renderAll();
+  if (saveData()) {
+    closeModal("resume-modal");
+    renderAll();
 
-  showToast(id ? "Resume updated." : "Resume added.");
+    showToast(
+      id
+        ? "Resume updated."
+        : "Resume added."
+    );
+  }
 });
 
 function deleteResume(id) {
-  if (!confirm("Delete this resume entry?")) return;
+  if (!confirm("Delete this resume entry?")) {
+    return;
+  }
 
-  resumes = resumes.filter(item => item.id !== id);
+  resumes = resumes.filter(
+    resume => resume.id !== id
+  );
 
-  saveData();
-  renderAll();
-  showToast("Resume deleted.");
+  if (saveData()) {
+    renderAll();
+    showToast("Resume deleted.");
+  }
 }
 
 function renderResumes() {
   const list = $("resume-list");
+
   list.replaceChildren();
 
   if (!resumes.length) {
@@ -1091,28 +1374,53 @@ function renderResumes() {
   }
 
   resumes.forEach(resume => {
-    const card = element("article", "resume-card");
-    const details = element("div");
+    const card = node(
+      "article",
+      "resume-card"
+    );
+
+    const details = node("div");
 
     details.append(
-      element("h4", "", resume.name),
-      element("p", "", resume.purpose || "General resume")
+      node("h4", "", resume.name),
+
+      node(
+        "p",
+        "",
+        resume.purpose || "General resume"
+      )
     );
 
     if (resume.notes) {
       details.appendChild(
-        element("p", "", resume.notes)
+        node("p", "", resume.notes)
       );
     }
 
-    const actions = element("div", "card-actions");
-
-    actions.append(
-      button("Edit", "", () => openResumeForm(resume)),
-      button("Delete", "delete", () => deleteResume(resume.id))
+    const actions = node(
+      "div",
+      "card-actions"
     );
 
-    card.append(details, actions);
+    actions.append(
+      btn(
+        "Edit",
+        "",
+        () => openResumeForm(resume)
+      ),
+
+      btn(
+        "Delete",
+        "delete",
+        () => deleteResume(resume.id)
+      )
+    );
+
+    card.append(
+      details,
+      actions
+    );
+
     list.appendChild(card);
   });
 }
@@ -1121,21 +1429,37 @@ function renderResumes() {
 // ANALYTICS
 // ==========================================
 
-function renderChartRow(container, name, count, total) {
-  const row = element("div", "chart-row");
-  const track = element("div", "chart-bar");
-  const fill = element("div", "chart-bar-fill");
+function renderChartRow(
+  container,
+  name,
+  count,
+  maximum
+) {
+  const row = node(
+    "div",
+    "chart-row"
+  );
 
-  fill.style.width = total
-    ? `${(count / total) * 100}%`
+  const track = node(
+    "div",
+    "chart-bar"
+  );
+
+  const fill = node(
+    "div",
+    "chart-bar-fill"
+  );
+
+  fill.style.width = maximum
+    ? `${count / maximum * 100}%`
     : "0%";
 
   track.appendChild(fill);
 
   row.append(
-    element("span", "", name),
+    node("span", "", name),
     track,
-    element("strong", "", count)
+    node("strong", "", count)
   );
 
   container.appendChild(row);
@@ -1155,22 +1479,38 @@ function renderAnalytics() {
   STATUSES.forEach(status => {
     const count = countStatus(status);
 
-    renderChartRow(chart, status, count, total);
+    renderChartRow(
+      chart,
+      status,
+      count,
+      total
+    );
 
-    const row = element("div", "status-row");
-    const track = element("div", "status-track");
-    const fill = element("div", "status-fill");
+    const row = node(
+      "div",
+      "status-row"
+    );
+
+    const track = node(
+      "div",
+      "status-track"
+    );
+
+    const fill = node(
+      "div",
+      "status-fill"
+    );
 
     fill.style.width = total
-      ? `${(count / total) * 100}%`
+      ? `${count / total * 100}%`
       : "0%";
 
     track.appendChild(fill);
 
     row.append(
-      element("span", "", status),
+      node("span", "", status),
       track,
-      element("strong", "", count)
+      node("strong", "", count)
     );
 
     progress.appendChild(row);
@@ -1180,35 +1520,56 @@ function renderAnalytics() {
 
   for (let i = 5; i >= 0; i--) {
     const date = new Date();
+
     date.setDate(1);
-    date.setMonth(date.getMonth() - i);
+    date.setMonth(
+      date.getMonth() - i
+    );
 
-    months.push({
-      key: `${date.getFullYear()}-${String(
+    const key =
+      `${date.getFullYear()}-${String(
         date.getMonth() + 1
-      ).padStart(2, "0")}`,
+      ).padStart(2, "0")}`;
 
-      label: date.toLocaleDateString("en-US", {
+    const label = date.toLocaleDateString(
+      "en-US",
+      {
         month: "short",
         year: "2-digit"
-      })
+      }
+    );
+
+    months.push({
+      key,
+      label
     });
   }
 
-  const monthlyCounts = months.map(month => ({
-    ...month,
+  const monthlyCounts = months.map(month => {
+    const count = applications.filter(
+      application => {
+        const date =
+          application.applicationDate ||
+          (application.createdAt || "")
+            .slice(0, 10);
 
-    count: applications.filter(app => {
-      const date = app.applicationDate ||
-        (app.createdAt || "").slice(0, 10);
+        return String(date).startsWith(
+          month.key
+        );
+      }
+    ).length;
 
-      return date.startsWith(month.key);
-    }).length
-  }));
+    return {
+      ...month,
+      count
+    };
+  });
 
   const maximum = Math.max(
     1,
-    ...monthlyCounts.map(month => month.count)
+    ...monthlyCounts.map(
+      month => month.count
+    )
   );
 
   monthlyCounts.forEach(month => {
@@ -1222,37 +1583,397 @@ function renderAnalytics() {
 }
 
 // ==========================================
-// EXPORT DATA
+// JSON DOWNLOAD HELPER
 // ==========================================
 
-$("export-applications").addEventListener("click", () => {
-  if (!applications.length) {
-    showToast("No applications to export.", true);
-    return;
-  }
+function downloadJSON(value, filename) {
+  const content = JSON.stringify(
+    value,
+    null,
+    2
+  );
 
   const blob = new Blob(
-    [JSON.stringify(applications, null, 2)],
-    { type: "application/json" }
+    [content],
+    {
+      type: "application/json"
+    }
   );
 
   const url = URL.createObjectURL(blob);
+
   const link = document.createElement("a");
 
   link.href = url;
-  link.download = `career-applications-${todayString()}.json`;
+  link.download = filename;
 
   document.body.appendChild(link);
   link.click();
   link.remove();
 
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 1000);
+}
 
-  showToast("Application data exported.");
+// ==========================================
+// ORIGINAL APPLICATION EXPORT
+// ==========================================
+
+on("export-applications", "click", () => {
+  if (!applications.length) {
+    showToast(
+      "No applications to export.",
+      true
+    );
+    return;
+  }
+
+  downloadJSON(
+    applications,
+    `career-applications-${todayString()}.json`
+  );
+
+  showToast(
+    "Application data exported."
+  );
 });
 
 // ==========================================
-// INITIALIZE
+// WEEK 8: FULL BACKUP AND RESTORE
+// ==========================================
+
+const BACKUP_VERSION = 1;
+
+function exportFullBackup() {
+  try {
+    const backup = {
+      format: "career-dashboard-backup",
+      version: BACKUP_VERSION,
+      exportedAt: new Date().toISOString(),
+
+      applications,
+      interviews,
+      resumes
+    };
+
+    downloadJSON(
+      backup,
+      `career-dashboard-backup-${todayString()}.json`
+    );
+
+    showToast(
+      "Full backup downloaded. Keep the file somewhere safe."
+    );
+  } catch (error) {
+    console.error(error);
+
+    showToast(
+      "Backup could not be created.",
+      true
+    );
+  }
+}
+
+// ==========================================
+// BACKUP VALIDATION
+// ==========================================
+
+function validRecord(value, requiredFields) {
+  return (
+    value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    typeof value.id === "string" &&
+    value.id.length > 0 &&
+    requiredFields.every(
+      field => typeof value[field] === "string"
+    )
+  );
+}
+
+function validateBackup(data) {
+  if (
+    !data ||
+    typeof data !== "object" ||
+    Array.isArray(data) ||
+    data.format !== "career-dashboard-backup" ||
+    data.version !== BACKUP_VERSION
+  ) {
+    throw new Error(
+      "This is not a supported Career Dashboard backup."
+    );
+  }
+
+  const sections = [
+    "applications",
+    "interviews",
+    "resumes"
+  ];
+
+  for (const section of sections) {
+    if (
+      !Array.isArray(data[section]) ||
+      data[section].length > 10000
+    ) {
+      throw new Error(
+        `Invalid ${section} list.`
+      );
+    }
+  }
+
+  const validApplications = data.applications.every(
+    application =>
+      validRecord(
+        application,
+        ["company", "position", "status"]
+      ) &&
+      STATUSES.includes(application.status)
+  );
+
+  if (!validApplications) {
+    throw new Error(
+      "Invalid application entries."
+    );
+  }
+
+  const validInterviews = data.interviews.every(
+    interview =>
+      validRecord(
+        interview,
+        ["company", "date"]
+      )
+  );
+
+  if (!validInterviews) {
+    throw new Error(
+      "Invalid interview entries."
+    );
+  }
+
+  const validResumes = data.resumes.every(
+    resume =>
+      validRecord(
+        resume,
+        ["name"]
+      )
+  );
+
+  if (!validResumes) {
+    throw new Error(
+      "Invalid resume entries."
+    );
+  }
+
+  for (const section of sections) {
+    const ids = data[section].map(
+      item => item.id
+    );
+
+    const uniqueIds = new Set(ids);
+
+    if (uniqueIds.size !== ids.length) {
+      throw new Error(
+        `Duplicate IDs found in ${section}.`
+      );
+    }
+  }
+
+  return data;
+}
+
+// ==========================================
+// RESTORE FULL BACKUP
+// ==========================================
+
+async function restoreFullBackup(file) {
+  if (!file) return;
+
+  const maximumSize = 5 * 1024 * 1024;
+
+  if (file.size > maximumSize) {
+    showToast(
+      "The selected backup is too large. Maximum size is 5 MB.",
+      true
+    );
+
+    return;
+  }
+
+  let backup;
+
+  try {
+    const content = await file.text();
+
+    backup = validateBackup(
+      JSON.parse(content)
+    );
+  } catch (error) {
+    showToast(
+      error.message ||
+        "Unable to read the backup.",
+      true
+    );
+
+    return;
+  }
+
+  const message =
+    "Restore this backup?\n\n" +
+    `Applications: ${backup.applications.length}\n` +
+    `Interviews: ${backup.interviews.length}\n` +
+    `Resume entries: ${backup.resumes.length}\n\n` +
+    "This will REPLACE all data currently saved " +
+    "in this browser.\n\n" +
+    "Download a backup of your current data " +
+    "before continuing.";
+
+  const confirmed = confirm(message);
+
+  if (!confirmed) {
+    return;
+  }
+
+  const previousData = {
+    applications,
+    interviews,
+    resumes
+  };
+
+  applications = backup.applications;
+  interviews = backup.interviews;
+  resumes = backup.resumes;
+
+  const saved = saveData();
+
+  if (!saved) {
+    applications = previousData.applications;
+    interviews = previousData.interviews;
+    resumes = previousData.resumes;
+
+    showToast(
+      "Restore failed. Existing data was kept.",
+      true
+    );
+
+    return;
+  }
+
+  renderAll();
+
+  showToast(
+    "Backup restored successfully."
+  );
+}
+
+// ==========================================
+// ADD BACKUP BUTTONS TO THE PAGE
+// ==========================================
+
+function setupBackupTools() {
+  const exportButton = $("export-applications");
+
+  if (!exportButton) {
+    console.warn(
+      "Export button not found. Backup tools were not added."
+    );
+
+    return;
+  }
+
+  if ($("export-full-backup")) {
+    return;
+  }
+
+  const anchor = exportButton.parentElement;
+
+  if (!anchor) return;
+
+  const wrapper = node(
+    "div",
+    "backup-tools"
+  );
+
+  wrapper.style.cssText = `
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+  `;
+
+  // Download button
+  const downloadButton = btn(
+    "Download Full Backup",
+    "btn btn-secondary",
+    exportFullBackup
+  );
+
+  downloadButton.id = "export-full-backup";
+
+  // Hidden file input
+  const fileInput = document.createElement(
+    "input"
+  );
+
+  fileInput.type = "file";
+  fileInput.accept = ".json,application/json";
+  fileInput.hidden = true;
+  fileInput.id = "backup-file-input";
+
+  // Restore button
+  const restoreButton = btn(
+    "Restore Backup",
+    "btn btn-secondary",
+    () => fileInput.click()
+  );
+
+  restoreButton.id = "restore-full-backup";
+
+  fileInput.addEventListener(
+    "change",
+    async () => {
+      const file = fileInput.files?.[0];
+
+      fileInput.value = "";
+
+      if (file) {
+        await restoreFullBackup(file);
+      }
+    }
+  );
+
+  // Explanation
+  const helpText = node(
+    "p",
+    "",
+    "Full backups include applications, interviews, " +
+    "and resume entries. Restoring replaces this " +
+    "browser's saved data."
+  );
+
+  helpText.style.cssText = `
+    width: 100%;
+    font-size: 12px;
+    opacity: 0.8;
+    margin: 0;
+  `;
+
+  wrapper.append(
+    downloadButton,
+    restoreButton,
+    fileInput,
+    helpText
+  );
+
+  anchor.insertAdjacentElement(
+    "afterend",
+    wrapper
+  );
+}
+
+// ==========================================
+// RENDER EVERYTHING
 // ==========================================
 
 function renderAll() {
@@ -1265,7 +1986,14 @@ function renderAll() {
   renderAnalytics();
 }
 
+// ==========================================
+// INITIALIZE DASHBOARD
+// ==========================================
+
 setupBoardDropZones();
+setupBackupTools();
 renderAll();
 
-console.log("Career Dashboard Week 7 initialized.");
+console.log(
+  "Career Dashboard Week 8 loaded successfully."
+);
