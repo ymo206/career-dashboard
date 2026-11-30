@@ -128,83 +128,44 @@ I got more practice connecting different parts of the application. Changing a st
 
 ---
 
-
----
-
-### Session 4: Application Board
-
-**Date:**  
-**Start Time:**  
-**End Time:**  
-**Total Time:**  
-
-**Work Completed:**
-
-_To be completed after the session._
-
-**Challenges:**
-
-_To be completed after the session._
-
-**What I Learned:**
-
-_To be completed after the session._
-
-**Next Steps:**
-
-_To be completed after the session._
-
----
-
 ## Week 8: November 29–December 5
 
-### Session 5: Interview Management
+### Session 5: Full Dashboard Backup and Restore
 
-**Date:**  
-**Start Time:**  
-**End Time:**  
-**Total Time:**  
+**Date:** November 30, 2026
 
 **Work Completed:**
 
-_To be completed after the session._
+- Updated `script.js` to add a full backup and restore feature.
+- Added a Download Full Backup button to the Applications page.
+- Made it possible to export applications, interviews, and resume entries together in one JSON file.
+- Added a Restore Backup button that lets users import their saved information.
+- Added checks for the backup file and a confirmation message before replacing existing data.
+- Kept the existing localStorage system and drag-and-drop Application Board working.
+- Tested the new features on the deployed website.
+
+**Testing Results:**
+
+- Passed: Both backup and restore buttons appeared on the Applications page.
+- Passed: Download Full Backup saved a JSON file.
+- Passed: Restore Backup imported the saved file.
+- Passed: Applications, interviews, and resumes stayed saved after refreshing.
+- Passed: Drag and drop still worked on the Application Board.
 
 **Challenges:**
 
-_To be completed after the session._
+The main thing I wanted to avoid was losing the information already saved in the dashboard. Since the app uses localStorage, I needed the restore feature to check the backup file and ask before replacing anything.
 
 **What I Learned:**
 
-_To be completed after the session._
+I got more practice working with JSON files and saving information in the browser. I also saw why testing older features matters when adding something new. The backup feature worked, but I still checked the Application Board to make sure I hadn't affected the changes from Week 7.
 
 **Next Steps:**
 
-_To be completed after the session._
-
----
-
-### Session 6: Dashboard Analytics
-
-**Date:**  
-**Start Time:**  
-**End Time:**  
-**Total Time:**  
-
-**Work Completed:**
-
-_To be completed after the session._
-
-**Challenges:**
-
-_To be completed after the session._
-
-**What I Learned:**
-
-_To be completed after the session._
-
-**Next Steps:**
-
-_To be completed after the session._
+- Continue checking the dashboard for bugs.
+- Improve anything that doesn't work well on mobile.
+- Prepare a short demonstration for the December 7 show and tell.
+- Update the Artifact 5 portfolio card with this week's progress.
 
 ---
 
